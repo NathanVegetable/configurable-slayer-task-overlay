@@ -42,6 +42,7 @@ import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
+import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.DBTableID;
@@ -99,6 +100,14 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
     private static final int BOTTOM_OF_MENU_INDEX = 0;
 
     private static final String TOGGLE_GUIDANCE_COMMAND = "slayertask";
+
+    /** The Slayer plugin's chat command that prints the current task. */
+    private static final String TASK_CHAT_COMMAND = "!task";
+
+    private static final Set<ChatMessageType> PLAYER_CHAT_TYPES = ImmutableSet.of(
+            ChatMessageType.PUBLICCHAT, ChatMessageType.MODCHAT, ChatMessageType.FRIENDSCHAT,
+            ChatMessageType.CLAN_CHAT, ChatMessageType.CLAN_GUEST_CHAT, ChatMessageType.CLAN_GIM_CHAT,
+            ChatMessageType.PRIVATECHATOUT);
 
     private static final float AFTER_OTHER_MENU_SUBSCRIBERS = -1;
 
@@ -222,6 +231,12 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
 
     @Subscribe
     public void onChatMessage(ChatMessage event) {
+        if (isOwnTaskChatCommand(event)) {
+            // Asking for the task counts as interest in it, like checking a slayer gem
+            refreshTask();
+            return;
+        }
+
         if (event.getType() != ChatMessageType.GAMEMESSAGE) {
             return;
         }
@@ -239,6 +254,27 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
                 setGuidance(Guidance.SHOWING);
             }
         }
+    }
+
+    /** Whether the local player just typed the Slayer plugin's !task command in any chat. */
+    private boolean isOwnTaskChatCommand(ChatMessage event) {
+        if (!PLAYER_CHAT_TYPES.contains(event.getType())) {
+            return false;
+        }
+
+        String[] words = Text.removeTags(event.getMessage()).trim().split("\\s+", 2);
+        if (!words[0].equalsIgnoreCase(TASK_CHAT_COMMAND)) {
+            return false;
+        }
+
+        // Outgoing private messages carry the recipient's name, but are always ours
+        if (event.getType() == ChatMessageType.PRIVATECHATOUT) {
+            return true;
+        }
+
+        Player local = client.getLocalPlayer();
+        return local != null && local.getName() != null && event.getName() != null
+                && Text.sanitize(event.getName()).equalsIgnoreCase(Text.sanitize(local.getName()));
     }
 
     @Subscribe

@@ -42,6 +42,7 @@ import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
+import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.DBTableID;
@@ -99,6 +100,13 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
     private static final int BOTTOM_OF_MENU_INDEX = 0;
 
     private static final String TOGGLE_GUIDANCE_COMMAND = "slayertask";
+
+    private static final String SLAYER_PLUGIN_TASK_COMMAND = "!task";
+
+    private static final Set<ChatMessageType> PLAYER_CHAT_TYPES = ImmutableSet.of(
+            ChatMessageType.PUBLICCHAT, ChatMessageType.MODCHAT, ChatMessageType.FRIENDSCHAT,
+            ChatMessageType.CLAN_CHAT, ChatMessageType.CLAN_GUEST_CHAT, ChatMessageType.CLAN_GIM_CHAT,
+            ChatMessageType.PRIVATECHATOUT);
 
     private static final float AFTER_OTHER_MENU_SUBSCRIBERS = -1;
 
@@ -222,6 +230,11 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
 
     @Subscribe
     public void onChatMessage(ChatMessage event) {
+        if (isOwnTaskLookup(event)) {
+            refreshTask();
+            return;
+        }
+
         if (event.getType() != ChatMessageType.GAMEMESSAGE) {
             return;
         }
@@ -239,6 +252,25 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
                 setGuidance(Guidance.SHOWING);
             }
         }
+    }
+
+    private boolean isOwnTaskLookup(ChatMessage event) {
+        if (!PLAYER_CHAT_TYPES.contains(event.getType()) || !isTaskLookup(event.getMessage())) {
+            return false;
+        }
+
+        return event.getType() == ChatMessageType.PRIVATECHATOUT || isLocalPlayer(event.getName());
+    }
+
+    private static boolean isTaskLookup(String message) {
+        String command = message.split(" ", 2)[0];
+        return command.equalsIgnoreCase(SLAYER_PLUGIN_TASK_COMMAND);
+    }
+
+    private boolean isLocalPlayer(String name) {
+        Player local = client.getLocalPlayer();
+        return name != null && local != null && local.getName() != null
+                && Text.sanitize(name).equalsIgnoreCase(Text.sanitize(local.getName()));
     }
 
     @Subscribe

@@ -101,8 +101,7 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
 
     private static final String TOGGLE_GUIDANCE_COMMAND = "slayertask";
 
-    /** The Slayer plugin's chat command that prints the current task. */
-    private static final String TASK_CHAT_COMMAND = "!task";
+    private static final String SLAYER_PLUGIN_TASK_COMMAND = "!task";
 
     private static final Set<ChatMessageType> PLAYER_CHAT_TYPES = ImmutableSet.of(
             ChatMessageType.PUBLICCHAT, ChatMessageType.MODCHAT, ChatMessageType.FRIENDSCHAT,
@@ -231,8 +230,7 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
 
     @Subscribe
     public void onChatMessage(ChatMessage event) {
-        if (isOwnTaskChatCommand(event)) {
-            // Asking for the task counts as interest in it, like checking a slayer gem
+        if (isOwnTaskLookup(event)) {
             refreshTask();
             return;
         }
@@ -256,25 +254,23 @@ public class ConfigurableSlayerTaskOverlayPlugin extends Plugin {
         }
     }
 
-    /** Whether the local player just typed the Slayer plugin's !task command in any chat. */
-    private boolean isOwnTaskChatCommand(ChatMessage event) {
-        if (!PLAYER_CHAT_TYPES.contains(event.getType())) {
+    private boolean isOwnTaskLookup(ChatMessage event) {
+        if (!PLAYER_CHAT_TYPES.contains(event.getType()) || !isTaskLookup(event.getMessage())) {
             return false;
         }
 
-        String[] words = Text.removeTags(event.getMessage()).trim().split("\\s+", 2);
-        if (!words[0].equalsIgnoreCase(TASK_CHAT_COMMAND)) {
-            return false;
-        }
+        return event.getType() == ChatMessageType.PRIVATECHATOUT || isLocalPlayer(event.getName());
+    }
 
-        // Outgoing private messages carry the recipient's name, but are always ours
-        if (event.getType() == ChatMessageType.PRIVATECHATOUT) {
-            return true;
-        }
+    private static boolean isTaskLookup(String message) {
+        String command = message.split(" ", 2)[0];
+        return command.equalsIgnoreCase(SLAYER_PLUGIN_TASK_COMMAND);
+    }
 
+    private boolean isLocalPlayer(String name) {
         Player local = client.getLocalPlayer();
-        return local != null && local.getName() != null && event.getName() != null
-                && Text.sanitize(event.getName()).equalsIgnoreCase(Text.sanitize(local.getName()));
+        return name != null && local != null && local.getName() != null
+                && Text.sanitize(name).equalsIgnoreCase(Text.sanitize(local.getName()));
     }
 
     @Subscribe
